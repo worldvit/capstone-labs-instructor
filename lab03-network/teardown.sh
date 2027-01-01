@@ -6,7 +6,7 @@ confirm_destroy "NAT·EIP·라우팅 테이블·SG·NACL·IGW를 삭제합니다
 
 # regional 모드에서는 NAT_SVC_C/NAT_MGMT_C가 같은 ID의 별칭이므로 중복 삭제를 피한다.
 NAT_IDS="$(for k in NAT_SVC_A NAT_SVC_C NAT_MGMT_A NAT_MGMT_C; do
-             id="${!k:-}"; [ -n "$id" ] && echo "$id"; done | sort -u)"
+             id="${!k:-}"; if [ -n "$id" ]; then echo "$id"; fi; done | sort -u)"
 for id in $NAT_IDS; do
   soft aws ec2 delete-nat-gateway --nat-gateway-id "$id"; log "NAT 삭제 요청 $id"
 done

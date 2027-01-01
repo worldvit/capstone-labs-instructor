@@ -22,10 +22,8 @@ guard() {
     err "EXPECTED_ACCOUNT_IDS 가 비어 있습니다 — 실행을 중단합니다."
     log "  본인 계정번호를 확인하십시오:"
     log "    aws sts get-caller-identity --query Account --output text"
-    log "  그 값을 student.env 에 적으십시오:"
+    log "  본인 계정이 맞으면 실행하십시오:"
     log "    export EXPECTED_ACCOUNT_IDS=$acct"
-    log "  또는 이번 한 번만 넘기려면:"
-    log "    EXPECTED_ACCOUNT_IDS=$acct bash build-all.sh 1"
     die "안전을 위해 중단합니다." || return 1
   fi
 
