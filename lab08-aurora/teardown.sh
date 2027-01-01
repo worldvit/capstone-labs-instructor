@@ -38,6 +38,12 @@ fi
 
 soft aws rds delete-db-subnet-group --db-subnet-group-name "$N_DB_SUBNET_GROUP"
 
+# 콘솔 실습에서 EC2 역할에 넣은 DB 접근용 인라인 정책 회수
+#   policy-db-access : 실습 8 (콘솔),  read-db-secret : 실습 8 (지시형)
+for p in "${PREFIX}-policy-db-access" "${PREFIX}-read-db-secret"; do
+  soft aws iam delete-role-policy --role-name "$N_ROLE_EC2" --policy-name "$p"
+done
+
 for k in DB_IDENTIFIER DB_ENDPOINT DB_PORT_USED DB_SECRET_ARN DB_ENGINE_USED DB_MODE_USED \
          DB_RETAIN_USED DB_MULTIAZ_USED AURORA_CLUSTER AURORA_WRITER_EP AURORA_READER_EP LAB08_DONE; do
   drop_state "$k"

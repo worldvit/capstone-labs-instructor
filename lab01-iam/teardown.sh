@@ -9,6 +9,11 @@ soft aws iam delete-instance-profile --instance-profile-name "$N_PROFILE_EC2"
 for arn in $(aws iam list-attached-role-policies --role-name "$N_ROLE_EC2" --query 'AttachedPolicies[].PolicyArn' --output text 2>/dev/null); do
   soft aws iam detach-role-policy --role-name "$N_ROLE_EC2" --policy-arn "$arn"
 done
+# 인라인 정책이 하나라도 남아 있으면 역할이 삭제되지 않는다.
+# 실습 8·8.5 에서 콘솔로 넣은 정책이 남아 있을 수 있어 이름과 관계없이 모두 지운다.
+for p in $(aws iam list-role-policies --role-name "$N_ROLE_EC2" --query 'PolicyNames[]' --output text 2>/dev/null); do
+  soft aws iam delete-role-policy --role-name "$N_ROLE_EC2" --policy-name "$p"
+done
 soft aws iam delete-role --role-name "$N_ROLE_EC2"
 
 MFA_ARN="arn:aws:iam::${ACCOUNT_ID}:policy/${PREFIX}-require-mfa"
