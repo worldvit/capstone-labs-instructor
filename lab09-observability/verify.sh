@@ -31,9 +31,19 @@ count_streams() { # <로그그룹>
 check_eq "Flow Logs 스트림 수신" "true" bash -c \
   "n=\$(aws logs describe-log-streams --log-group-name $N_LOGGROUP_FLOW --query 'logStreams[].logStreamName' --output text 2>/dev/null | tr '\t' '\n' | grep -v '^None$' | grep -c .)
    [ \"\${n:-0}\" -ge 1 ] && echo true || echo false"
-check_eq "애플리케이션 로그 스트림 수신 (nginx/tomcat)" "true" bash -c \
-  "n=\$(aws logs describe-log-streams --log-group-name $N_LOGGROUP_APP --query 'logStreams[].logStreamName' --output text 2>/dev/null | tr '\t' '\n' | grep -v '^None$' | grep -c .)
-   [ \"\${n:-0}\" -ge 1 ] && echo true || echo false"
+# nginx 로그만 들어와도 통과하면 Tomcat 로그 경로가 틀린 것을 알 수 없다.
+# 에이전트는 파일이 없어도 오류 없이 실행되므로 App 서버 두 대의 스트림을 각각 센다.
+app_log_streams() {
+  local names nginx=없음 tomcat=0 id
+  names="$(aws logs describe-log-streams --log-group-name "$N_LOGGROUP_APP" \
+    --query 'logStreams[].logStreamName' --output text 2>/dev/null | tr '\t' '\n')"
+  grep -q 'nginx' <<< "$names" && nginx=있음
+  for id in "${APP_A_ID:-}" "${APP_C_ID:-}"; do
+    [ -n "$id" ] && grep -q "^${id}/.*tomcat" <<< "$names" && tomcat=$((tomcat + 1))
+  done
+  echo "nginx ${nginx}, tomcat ${tomcat}대"
+}
+check_eq "애플리케이션 로그 스트림 수신 (nginx/tomcat)" "nginx 있음, tomcat 2대" app_log_streams
 # 스트림이 있어도 이벤트가 비어 있을 수 있다. 실제 로그 이벤트까지 확인한다.
 check_eq "nginx 로그 이벤트 존재" "true" bash -c \
   "s=\$(aws logs describe-log-streams --log-group-name $N_LOGGROUP_APP --query \"logStreams[?contains(logStreamName,'nginx')].logStreamName | [0]\" --output text 2>/dev/null)

@@ -19,9 +19,11 @@ if [ "$ROLE" = "web" ]; then
           {"file_path":"/var/log/nginx/error.log","log_group_name":"__LG_APP__","log_stream_name":"{instance_id}/nginx/error"}'
 else
   # Tomcat 로그 위치는 패키지에 따라 다르므로 실제로 있는 것만 넣는다.
+  # 날짜가 붙는 로그는 와일드카드를 그대로 넘긴다. 파일 이름을 고정하면 다음 날 로그를 놓친다.
   CAT=""
-  for c in /var/log/tomcat9/catalina.out /var/log/tomcat/catalina.out /var/log/tomcat9/catalina.*.log; do
-    [ -f "$c" ] && { CAT="$c"; break; }
+  for d in /var/log/tomcat9 /var/log/tomcat10 /var/log/tomcat; do
+    if [ -f "$d/catalina.out" ]; then CAT="$d/catalina.out"; break; fi
+    if compgen -G "$d/catalina.*.log" >/dev/null; then CAT="$d/catalina.*.log"; break; fi
   done
   if [ -n "$CAT" ]; then
     LOGS='
