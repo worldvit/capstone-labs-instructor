@@ -16,6 +16,9 @@ check_eq "TGW 어태치먼트 2개 available" "2" bash -c \
   "aws ec2 describe-transit-gateway-attachments --filters Name=transit-gateway-id,Values=${TGW_ID:-none} Name=state,Values=available --query 'length(TransitGatewayAttachments)' --output text"
 check_eq "App-a RT에 관리 VPC 경로" "1" bash -c \
   "aws ec2 describe-route-tables --route-table-ids ${RT_SVC_APP_A:-none} --query \"length(RouteTables[0].Routes[?DestinationCidrBlock=='$VPC_MGMT_CIDR' && TransitGatewayId!=null])\" --output text"
+# App-c 도 같은 경로가 있어야 한다. 없으면 2c AZ 의 App 서버만 관리 VPC 로 못 간다.
+check_eq "App-c RT에 관리 VPC 경로" "1" bash -c \
+  "aws ec2 describe-route-tables --route-table-ids ${RT_SVC_APP_C:-none} --query \"length(RouteTables[0].Routes[?DestinationCidrBlock=='$VPC_MGMT_CIDR' && TransitGatewayId!=null])\" --output text"
 check_eq "관리 App-a RT에 서비스 VPC 경로" "1" bash -c \
   "aws ec2 describe-route-tables --route-table-ids ${RT_MGMT_APP_A:-none} --query \"length(RouteTables[0].Routes[?DestinationCidrBlock=='$VPC_SVC_CIDR' && TransitGatewayId!=null])\" --output text"
 check_eq "TGW 보안 그룹 참조 지원 활성" "enable" bash -c \
