@@ -512,7 +512,7 @@ MINUTES=360 bash lab09-observability/analyze.sh   # 기간 넓히기 (기본 60�
 | RDS 다중 AZ | 약 $1.4 | Lab 8 |
 | Transit Gateway | 약 $2.4 | Lab 5 |
 | ALB | 약 $0.7 | Lab 10 |
-| WAF | **월 $8 (일할 안 됨)** | Lab 11 |
+| WAF | 약 $0.3 (월 약 $8, 시간 단위 과금) | Lab 11 |
 | EC2 (t3.micro) | 약 $0.3/대 | Lab 4, 8.5 |
 
 **켜두면 계속 나갑니다.** 수업이 끝나면 정리하십시오.
