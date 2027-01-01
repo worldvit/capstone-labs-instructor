@@ -75,9 +75,10 @@ check_eq "WAF가 공격 패턴 차단" "403" bash -c \
   "curl -s -o /dev/null -w '%{http_code}' --max-time 20 \"https://${CF}/?q=%3Cscript%3Ealert(1)%3C/script%3E\""
 
 # ALB 잠금은 선택 사항이라 적용된 경우에만 확인한다.
-if [ "${ALB_LOCKED:-0}" = "1" ]; then
+if [ "${LOCK_ALB:-${ALB_LOCKED:-0}}" = "1" ]; then
   check_eq "ALB 직접 접근 차단(CloudFront 경유만)" "000" bash -c \
-    "curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://${ALB_DNS:-invalid}/ || echo 000"
+    "[ -n '${ALB_DNS:-}' ] || { echo 'ALB_DNS 없음'; exit 0; }
+     curl -s -o /dev/null -w '%{http_code}' --max-time 10 http://${ALB_DNS:-}/ || true"
 else
   log "  (LOCK_ALB=1 로 실행하면 ALB 직접 접근 차단까지 확인합니다)"
 fi

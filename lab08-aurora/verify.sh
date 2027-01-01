@@ -69,7 +69,9 @@ if [ "$MODE" = "rds" ]; then
     "aws rds describe-db-instances --db-instance-identifier $DBID --query 'DBInstances[0].VpcSecurityGroups[0].VpcSecurityGroupId' --output text"
 
   # 다중 AZ 여부 — Free Tier가 거부했다면 단일 AZ로 만들어진다.
-  if [ "${DB_MULTIAZ_USED:-1}" = "1" ]; then
+  # build.sh 는 1/0, adopt.sh 는 AWS 응답 그대로 True/False 를 기록한다.
+  case "${DB_MULTIAZ_USED:-1}" in 1|True|true) MULTIAZ=1 ;; *) MULTIAZ=0 ;; esac
+  if [ "$MULTIAZ" = "1" ]; then
     check_eq "다중 AZ 배포 활성" "True" bash -c \
       "aws rds describe-db-instances --db-instance-identifier $DBID --query 'DBInstances[0].MultiAZ' --output text"
     check_eq "대기 인스턴스가 다른 AZ" "true" bash -c \
@@ -77,7 +79,7 @@ if [ "$MODE" = "rds" ]; then
        s=\$(aws rds describe-db-instances --db-instance-identifier $DBID --query 'DBInstances[0].SecondaryAvailabilityZone' --output text)
        [ -n \"\$s\" ] && [ \"\$s\" != None ] && [ \"\$p\" != \"\$s\" ] && echo true || echo false"
   else
-    log "  (Free Tier 제약으로 단일 AZ 생성 — 다중 AZ 검사를 건너뜁니다)"
+    log "  (단일 AZ로 생성됨 — 다중 AZ 검사를 건너뜁니다)"
   fi
 
   check "Secrets Manager 관리형 자격 증명" aws secretsmanager describe-secret --secret-id "${DB_SECRET_ARN:-none}"

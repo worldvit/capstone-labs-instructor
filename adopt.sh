@@ -65,6 +65,14 @@ nat_id()  { q ec2 describe-nat-gateways --filter "Name=tag:Name,Values=$1" "Name
 ec2_id()  { q ec2 describe-instances --filters "Name=tag:Name,Values=$1" "Name=instance-state-name,Values=running,pending" --query 'Reservations[].Instances[0].InstanceId | [0]' --output text; }
 ec2_pub() { q ec2 describe-instances --filters "Name=tag:Name,Values=$1" "Name=instance-state-name,Values=running" --query 'Reservations[].Instances[0].PublicIpAddress | [0]' --output text; }
 ec2_pri() { q ec2 describe-instances --filters "Name=tag:Name,Values=$1" "Name=instance-state-name,Values=running" --query 'Reservations[].Instances[0].PrivateIpAddress | [0]' --output text; }
+igw_id()  { q ec2 describe-internet-gateways --filters "Name=tag:Name,Values=$1" --query 'InternetGateways[0].InternetGatewayId' --output text; }
+# 콘솔에서 만든 어태치먼트는 이름이 제각각일 수 있어 TGW와 VPC로 찾는다.
+tgw_att_id() { # tgw_att_id <tgw-id> <vpc-id>
+  [ -n "$1" ] && [ "$1" != "None" ] && [ -n "$2" ] || return 0
+  q ec2 describe-transit-gateway-vpc-attachments \
+    --filters "Name=transit-gateway-id,Values=$1" "Name=vpc-id,Values=$2" "Name=state,Values=pending,available,modifying" \
+    --query 'TransitGatewayVpcAttachments[0].TransitGatewayAttachmentId' --output text
+}
 vpce_id() { q ec2 describe-vpc-endpoints --filters "Name=tag:Name,Values=$1" --query 'VpcEndpoints[0].VpcEndpointId' --output text; }
 
 banner "콘솔 리소스 등록  (Lab 1 ~ $UPTO)"
@@ -84,17 +92,22 @@ fi
 # ============================================================
 if [ "$UPTO" -ge 3 ]; then
   log "Lab 3  라우팅 · 보안 · NAT"
+  put IGW_SVC       "$(igw_id "$N_IGW_SVC")"    "$N_IGW_SVC"
+  put IGW_MGMT      "$(igw_id "$N_IGW_MGMT")"   "$N_IGW_MGMT"
   put RT_SVC_PUB    "$(rt_id "${PREFIX}-rt-svc-pub")"    "${PREFIX}-rt-svc-pub"
   put RT_SVC_APP_A  "$(rt_id "${PREFIX}-rt-svc-app-a")"  "${PREFIX}-rt-svc-app-a"
   put RT_SVC_APP_C  "$(rt_id "${PREFIX}-rt-svc-app-c")"  "${PREFIX}-rt-svc-app-c"
   put RT_SVC_DB     "$(rt_id "${PREFIX}-rt-svc-db")"     "${PREFIX}-rt-svc-db"
   put RT_MGMT_PUB   "$(rt_id "${PREFIX}-rt-mgmt-pub")"   "${PREFIX}-rt-mgmt-pub"
   put RT_MGMT_APP_A "$(rt_id "${PREFIX}-rt-mgmt-app-a")" "${PREFIX}-rt-mgmt-app-a"
+  put RT_MGMT_APP_C "$(rt_id "${PREFIX}-rt-mgmt-app-c")" "${PREFIX}-rt-mgmt-app-c"
+  put RT_MGMT_DB    "$(rt_id "${PREFIX}-rt-mgmt-db")"    "${PREFIX}-rt-mgmt-db"
   put SG_ALB        "$(sg_id "$N_SG_ALB")"      "$N_SG_ALB"
   put SG_APP        "$(sg_id "$N_SG_APP")"      "$N_SG_APP"
   put SG_DB         "$(sg_id "$N_SG_DB")"       "$N_SG_DB"
   put SG_BASTION    "$(sg_id "$N_SG_BASTION")"  "$N_SG_BASTION"
   put NAT_SVC_A     "$(nat_id "${PREFIX}-rnat-svc")"  "${PREFIX}-rnat-svc"
+  put NAT_MGMT_A    "$(nat_id "${PREFIX}-rnat-mgmt")" "${PREFIX}-rnat-mgmt"
   put NACL_SVC_APP  "$(nacl_id "${PREFIX}-nacl-svc-app")" "${PREFIX}-nacl-svc-app"
 
   MODE="$(q ec2 describe-nat-gateways --filter "Name=tag:Owner,Values=$PREFIX" \
@@ -108,10 +121,17 @@ fi
 # ============================================================
 if [ "$UPTO" -ge 4 ]; then
   log "Lab 4  EC2"
-  put BASTION_ID "$(ec2_id "$N_BASTION")" "$N_BASTION"
+  BASTION_ID="$(ec2_id "$N_BASTION")"
+  [ "$BASTION_ID" = "None" ] && BASTION_ID=""
+  put BASTION_ID "$BASTION_ID" "$N_BASTION"
   put APP_A_ID   "$(ec2_id "$N_APP_A")"   "$N_APP_A"
   put APP_C_ID   "$(ec2_id "$N_APP_C")"   "$N_APP_C"
   put BASTION_IP "$(ec2_pub "$N_BASTION")" "Bastion 퍼블릭 IP"
+  # 콘솔에서 할당한 탄력적 IP에는 Name 태그가 없으므로 연결된 인스턴스로 찾는다.
+  if [ -n "${BASTION_ID:-}" ]; then
+    put BASTION_EIP "$(q ec2 describe-addresses --filters "Name=instance-id,Values=$BASTION_ID" \
+      --query 'Addresses[0].AllocationId' --output text)" "Bastion 탄력적 IP"
+  fi
   put APP_A_PIP  "$(ec2_pri "$N_APP_A")"   "app-a 프라이빗 IP"
   put AMI_ID "$(q ec2 describe-instances --filters "Name=tag:Name,Values=$N_APP_A" \
     "Name=instance-state-name,Values=running" \
@@ -127,9 +147,12 @@ if [ "$UPTO" -ge 5 ]; then
   put VPCE_SSM     "$(vpce_id "${PREFIX}-vpce-ssm")"     "${PREFIX}-vpce-ssm"
   put VPCE_SSMMSG  "$(vpce_id "${PREFIX}-vpce-ssmmessages")" "${PREFIX}-vpce-ssmmessages"
   put VPCE_EC2MSG  "$(vpce_id "${PREFIX}-vpce-ec2messages")" "${PREFIX}-vpce-ec2messages"
-  put TGW_ID "$(q ec2 describe-transit-gateways \
+  TGW="$(q ec2 describe-transit-gateways \
     --filters "Name=tag:Name,Values=$N_TGW" "Name=state,Values=available" \
-    --query 'TransitGateways[0].TransitGatewayId' --output text)" "$N_TGW"
+    --query 'TransitGateways[0].TransitGatewayId' --output text)"
+  put TGW_ID       "$TGW" "$N_TGW"
+  put TGW_ATT_SVC  "$(tgw_att_id "$TGW" "$(vpc_id "$N_VPC_SVC")")"  "${PREFIX}-tgwatt-svc"
+  put TGW_ATT_MGMT "$(tgw_att_id "$TGW" "$(vpc_id "$N_VPC_MGMT")")" "${PREFIX}-tgwatt-mgmt"
 fi
 
 # ============================================================
